@@ -1,0 +1,30 @@
+{
+  "name": "bismarck-online",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc -p tsconfig.server.json && tsc -b && vite build",
+    "start": "tsx server/server.ts",
+    "server": "tsx server/server.ts",
+    "check": "tsc -p tsconfig.server.json && tsc -b",
+    "smoke:v3": "tsx server/smoke-v3.ts",
+    "smoke:v3:local": "tsx server/run-smoke-v3.ts"
+  },
+  "dependencies": {
+    "@vitejs/plugin-react": "^5.2.0",
+    "react": "^19.2.6",
+    "react-dom": "^19.2.6",
+    "tsx": "^4.21.0",
+    "typescript": "~6.0.2",
+    "vite": "^7.3.3",
+    "ws": "^8.20.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.12.3",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "@types/ws": "^8.18.1"
+  }
+}
