@@ -10,6 +10,7 @@ interface HexMapProps {
   showGermanPositions: boolean
   transportRevealedHex: string | null
   onHexClick: (label: string) => void
+  onHexHover?: (label: string | null) => void
   mapScale?: number
   mapOffX?: number
   mapOffY?: number
@@ -22,6 +23,7 @@ interface HexMapProps {
 
 const MAP_W = 1677
 const MAP_H = 1011
+const ASSET_BASE = import.meta.env.BASE_URL || '/'
 const X0 = 180
 const Y0 = 37
 const DX = 180
@@ -215,7 +217,7 @@ function collectTokens(gameState: GameState, showGermanPositions: boolean): Toke
 // ============ 组件 ============
 export function HexMap({
   gameState, highlightedHexes, selectedHex, showGermanPositions, transportRevealedHex,
-  onHexClick, mapScale, mapOffX, mapOffY, tokenScale = 1, zoom = 1, selectedShip = null,
+  onHexClick, onHexHover, mapScale, mapOffX, mapOffY, tokenScale = 1, zoom = 1, selectedShip = null,
   displayMode = 'sprite', heatmapData = null,
 }: HexMapProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -227,7 +229,7 @@ export function HexMap({
   useEffect(() => {
     if (!hasMap) return
     const img = new Image()
-    img.src = '/map.jpg'; img.onload = () => { mapImgRef.current = img; setImgLoaded(true) }
+    img.src = assetUrl('map.jpg'); img.onload = () => { mapImgRef.current = img; setImgLoaded(true) }
   }, [hasMap])
 
   const handleClick = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -237,6 +239,14 @@ export function HexMap({
     const label = pixelToLabel((e.clientX - rect.left) * sx, (e.clientY - rect.top) * sy)
     if (label) onHexClick(label)
   }, [onHexClick])
+
+  const handleMove = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (!onHexHover) return
+    const canvas = canvasRef.current; if (!canvas) return
+    const rect = canvas.getBoundingClientRect()
+    const sx = canvas.width / rect.width; const sy = canvas.height / rect.height
+    onHexHover(pixelToLabel((e.clientX - rect.left) * sx, (e.clientY - rect.top) * sy))
+  }, [onHexHover])
 
   const drawFrame = useCallback((canvas: HTMLCanvasElement) => {
     const ctx = canvas.getContext('2d'); if (!ctx) return
@@ -286,11 +296,13 @@ export function HexMap({
   const CHIBI_SIZE = 72
 
   return (
-    <div className="relative overflow-auto border border-slate-600 rounded-lg" style={{ maxHeight: '75vh' }}>
+    <div className="map-frame">
       <div style={{ position: 'relative', width: MAP_W * zoom, height: MAP_H * zoom }}>
         <canvas ref={canvasRef} className="block cursor-crosshair"
           style={{ width: MAP_W * zoom, height: MAP_H * zoom }}
           onClick={handleClick}
+          onMouseMove={handleMove}
+          onMouseLeave={() => onHexHover?.(null)}
         />
 
         {/* Chibi PNG 层 — 回退 */}
@@ -309,7 +321,7 @@ export function HexMap({
               color: ship.def.side === 'german' ? '#f87171' : '#60a5fa',
               fontWeight: 'bold', textShadow: '0 1px 2px black',
             }}>{ship.def.name}</span>
-            <img src={`/spine/${t.shipId}/chibi.png`} alt={ship.def.name}
+            <img src={assetUrl(`spine/${t.shipId}/chibi.png`)} alt={ship.def.name}
             style={{
               position: 'absolute',
               left: t.px * zoom + ox - size / 2,
@@ -325,4 +337,8 @@ export function HexMap({
       </div>
     </div>
   )
+}
+
+function assetUrl(path: string) {
+  return `${ASSET_BASE}${path.replace(/^\/+/, '')}`
 }

@@ -165,6 +165,10 @@ function GameRoom({
   const [selectedShip, setSelectedShip] = useState<string | null>(null)
   const [selectedBritishToken, setSelectedBritishToken] = useState<string | null>(null)
   const [highlighted, setHighlighted] = useState<Set<string>>(new Set())
+  const [hoveredHex, setHoveredHex] = useState<string | null>(null)
+  const [mapZoom, setMapZoom] = useState(() => parseFloat(localStorage.getItem('bismarck_online_map_zoom') || '0.72'))
+  const [tokenScale, setTokenScale] = useState(() => parseFloat(localStorage.getItem('bismarck_online_token_scale') || '1'))
+  const [displayMode, setDisplayMode] = useState<'token' | 'sprite'>(() => (localStorage.getItem('bismarck_online_display_mode') as 'token' | 'sprite') || 'token')
 
   const isMyTurn = view.canAct
   const showGermanPositions = session.side === 'german' || gameState.germanPositionPublic || gameState.phase === 'combat' || gameState.phase === 'game-over'
@@ -231,21 +235,49 @@ function GameRoom({
       </section>
 
       <section className="board-layout">
-        <HexMap
-          gameState={gameState}
-          highlightedHexes={highlighted}
-          selectedHex={selectedHex}
-          showGermanPositions={showGermanPositions}
-          transportRevealedHex={gameState.transportRevealedHex}
-          onHexClick={onHexClick}
-          mapScale={0.92}
-          mapOffX={-52}
-          mapOffY={-41}
-          tokenScale={1}
-          zoom={0.72}
-          selectedShip={selectedShip}
-          displayMode="token"
-        />
+        <section className="map-column">
+          <MapToolbar
+            mapZoom={mapZoom}
+            tokenScale={tokenScale}
+            displayMode={displayMode}
+            onZoomChange={value => {
+              setMapZoom(value)
+              localStorage.setItem('bismarck_online_map_zoom', String(value))
+            }}
+            onTokenScaleChange={value => {
+              setTokenScale(value)
+              localStorage.setItem('bismarck_online_token_scale', String(value))
+            }}
+            onDisplayModeChange={value => {
+              setDisplayMode(value)
+              localStorage.setItem('bismarck_online_display_mode', value)
+            }}
+          />
+          <MapInfoPanel
+            gameState={gameState}
+            side={session.side}
+            selectedHex={selectedHex}
+            hoveredHex={hoveredHex}
+            selectedShip={selectedShip}
+            showGermanPositions={showGermanPositions}
+          />
+          <HexMap
+            gameState={gameState}
+            highlightedHexes={highlighted}
+            selectedHex={selectedHex}
+            showGermanPositions={showGermanPositions}
+            transportRevealedHex={gameState.transportRevealedHex}
+            onHexClick={onHexClick}
+            onHexHover={setHoveredHex}
+            mapScale={0.92}
+            mapOffX={-52}
+            mapOffY={-41}
+            tokenScale={tokenScale}
+            zoom={mapZoom}
+            selectedShip={selectedShip}
+            displayMode={displayMode}
+          />
+        </section>
         <aside className="side-panel">
           {!isMyTurn && !gameState.gameOver && <div className="panel wait">等待对手行动...</div>}
           {gameState.gameOver && <VictoryPanel winner={gameState.winner} reason={gameState.victoryReason} />}
@@ -268,10 +300,10 @@ function GameRoom({
             />
           )}
           {isMyTurn && gameState.phase === 'german-move' && session.side === 'german' && (
-            <MovePanel side="german" gameState={gameState} selectedShip={selectedShip} onSelect={selectShip} onFinish={() => onSubmit({ type: 'finish-german-move' })} />
+            <MovePanel side="german" gameState={gameState} selectedShip={selectedShip} selectedHex={selectedHex} onSelect={selectShip} onFinish={() => onSubmit({ type: 'finish-german-move' })} />
           )}
           {isMyTurn && gameState.phase === 'british-move' && session.side === 'british' && (
-            <MovePanel side="british" gameState={gameState} selectedShip={selectedShip} onSelect={selectShip} onFinish={() => onSubmit({ type: 'finish-british-move' })} />
+            <MovePanel side="british" gameState={gameState} selectedShip={selectedShip} selectedHex={selectedHex} onSelect={selectShip} onFinish={() => onSubmit({ type: 'finish-british-move' })} />
           )}
           {isMyTurn && gameState.phase === 'british-search' && (
             <SearchPanel gameState={gameState} onSubmit={onSubmit} />
@@ -291,6 +323,100 @@ function GameRoom({
   )
 }
 
+function MapToolbar({
+  mapZoom,
+  tokenScale,
+  displayMode,
+  onZoomChange,
+  onTokenScaleChange,
+  onDisplayModeChange,
+}: {
+  mapZoom: number
+  tokenScale: number
+  displayMode: 'token' | 'sprite'
+  onZoomChange: (value: number) => void
+  onTokenScaleChange: (value: number) => void
+  onDisplayModeChange: (value: 'token' | 'sprite') => void
+}) {
+  return (
+    <div className="map-toolbar">
+      <label>
+        <span>地图 {Math.round(mapZoom * 100)}%</span>
+        <input type="range" min="0.45" max="1.4" step="0.05" value={mapZoom} onChange={e => onZoomChange(parseFloat(e.target.value))} />
+      </label>
+      <label>
+        <span>算子 {Math.round(tokenScale * 100)}%</span>
+        <input type="range" min="0.7" max="1.5" step="0.05" value={tokenScale} onChange={e => onTokenScaleChange(parseFloat(e.target.value))} />
+      </label>
+      <div className="mode-toggle">
+        <button className={displayMode === 'token' ? 'active' : ''} onClick={() => onDisplayModeChange('token')}>方块</button>
+        <button className={displayMode === 'sprite' ? 'active' : ''} onClick={() => onDisplayModeChange('sprite')}>素材</button>
+      </div>
+    </div>
+  )
+}
+
+function MapInfoPanel({
+  gameState,
+  side,
+  selectedHex,
+  hoveredHex,
+  selectedShip,
+  showGermanPositions,
+}: {
+  gameState: any
+  side: ShipSide
+  selectedHex: string | null
+  hoveredHex: string | null
+  selectedShip: string | null
+  showGermanPositions: boolean
+}) {
+  const focusHex = selectedHex || hoveredHex
+  const visibleShips = [
+    ...visibleShipRows(gameState.germanShips, gameState.germanPositions, showGermanPositions),
+    ...visibleShipRows(gameState.britishShips, gameState.britishPositions, true),
+  ].filter(row => !focusHex || row.label === focusHex)
+  const selected = [...gameState.germanShips, ...gameState.britishShips].find((ship: any) => ship.def.id === selectedShip)
+
+  return (
+    <div className="map-info">
+      <div>
+        <strong>{focusHex ? `格位 ${focusHex}` : '地图信息'}</strong>
+        <span>{selected ? `已选 ${selected.def.name}` : side === 'german' ? '德军视角' : '英军视角'}</span>
+      </div>
+      <div className="map-tags">
+        <span>起点 A5/A6/B7</span>
+        <span>斯卡帕 D8</span>
+        <span>布雷斯特 F7</span>
+        <span>航线 D2-D3-C4-C5 / E4-E5</span>
+        <span>陆地 D7/E6</span>
+      </div>
+      <div className="position-list">
+        {visibleShips.length > 0
+          ? visibleShips.map(row => <span key={row.key}>{row.name} · {row.label} · Step {row.steps}</span>)
+          : <span>{focusHex ? '该格暂无可见算子' : '点击或悬停地图格查看可见算子'}</span>}
+      </div>
+    </div>
+  )
+}
+
+function visibleShipRows(ships: any[], positions: Map<string, any>, visible: boolean) {
+  if (!visible) return []
+  return ships
+    .filter(ship => ship.steps > 0)
+    .map(ship => {
+      const pos = positions.get(ship.def.id)
+      const label = pos ? hexToLabel(pos) : null
+      return label ? {
+        key: ship.def.id,
+        name: ship.def.name,
+        label,
+        steps: `${ship.steps}/${ship.def.maxSteps}`,
+      } : null
+    })
+    .filter(Boolean) as Array<{ key: string; name: string; label: string; steps: string }>
+}
+
 function BritishSetupPanel({ gameState, selected, selectedHex, onSelect, onPlace, onFinish }: any) {
   const unplaced = gameState.britishShips.filter((s: any) => !gameState.britishPositions.has(s.def.id))
   return (
@@ -307,7 +433,7 @@ function BritishSetupPanel({ gameState, selected, selectedHex, onSelect, onPlace
   )
 }
 
-function MovePanel({ side, gameState, selectedShip, onSelect, onFinish }: any) {
+function MovePanel({ side, gameState, selectedShip, selectedHex, onSelect, onFinish }: any) {
   const ships = side === 'german' ? gameState.germanShips : gameState.britishShips
   return (
     <Panel title={`${sideName(side)}移动`}>
@@ -319,6 +445,7 @@ function MovePanel({ side, gameState, selectedShip, onSelect, onFinish }: any) {
             <button key={ship.def.id} disabled={!movable} className={selectedShip === ship.def.id ? 'selected ship-card' : 'ship-card'} onClick={() => movable && onSelect(ship.def.id)}>
               <strong>{ship.def.name}</strong>
               <span>Step {ship.steps}/{ship.def.maxSteps} · 速 {getShipSpeed(ship)} · {pos ? hexToLabel(pos) : '?'}</span>
+              {selectedShip === ship.def.id && selectedHex && <span className="target">目标 {selectedHex}</span>}
             </button>
           )
         })}

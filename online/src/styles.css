@@ -220,6 +220,106 @@ h2 {
   align-items: start;
 }
 
+.map-column {
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.map-toolbar {
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) minmax(160px, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: #0f172a;
+  border: 1px solid #1e293b;
+  border-radius: 8px;
+}
+
+.map-toolbar label {
+  display: grid;
+  grid-template-columns: 82px minmax(90px, 1fr);
+  align-items: center;
+  gap: 8px;
+  color: #cbd5e1;
+  font-size: 0.86rem;
+}
+
+.map-toolbar input[type="range"] {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  accent-color: #60a5fa;
+}
+
+.mode-toggle {
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.mode-toggle button {
+  min-width: 52px;
+  padding: 0.45rem 0.55rem;
+}
+
+.mode-toggle .active {
+  background: #1d4ed8;
+  border-color: #93c5fd;
+}
+
+.map-info {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #0b1220;
+  border: 1px solid #1e293b;
+  border-radius: 8px;
+}
+
+.map-info > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.map-info strong {
+  color: #f8fafc;
+}
+
+.map-info span {
+  color: #94a3b8;
+  font-size: 0.84rem;
+}
+
+.map-tags, .position-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.map-tags span, .position-list span {
+  padding: 4px 7px;
+  border: 1px solid #26364f;
+  border-radius: 6px;
+  background: #111827;
+}
+
+.position-list span {
+  color: #cbd5e1;
+}
+
+.map-frame {
+  max-height: 75vh;
+  overflow: auto;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  background: #050b14;
+}
+
 .side-panel {
   display: flex;
   flex-direction: column;
@@ -250,6 +350,11 @@ h2 {
   font-size: 0.82rem;
 }
 
+.ship-card .target {
+  color: #86efac;
+  font-weight: 700;
+}
+
 .wait {
   color: #cbd5e1;
   text-align: center;
@@ -267,5 +372,13 @@ h2 {
 
   .side-panel {
     width: 100%;
+  }
+
+  .map-toolbar {
+    grid-template-columns: 1fr;
+  }
+
+  .map-toolbar label {
+    grid-template-columns: 76px minmax(120px, 1fr);
   }
 }
