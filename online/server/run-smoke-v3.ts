@@ -9,6 +9,7 @@ const CHECKPOINT = process.env.BISMARCK_AI_CHECKPOINT
   || path.join(REPO_ROOT, 'deeplearn', 'checkpoints', 'transformer_policy_stage2e_v3.pt')
 const PYTHON = process.env.BISMARCK_AI_PYTHON
   || path.join(REPO_ROOT, '.venv', 'Scripts', 'python.exe')
+const BASE_PATH = normalizeBasePath(process.env.BISMARCK_BASE_PATH || process.env.BASE_PATH || '/')
 
 async function main() {
   assert(fs.existsSync(CHECKPOINT), `stable V3 checkpoint not found: ${CHECKPOINT}`)
@@ -53,8 +54,9 @@ function startServer(port: number, checkpoint: string) {
 }
 
 async function runSmokeClient(port: number) {
+  const baseUrl = `http://127.0.0.1:${port}${BASE_PATH === '/' ? '' : BASE_PATH.slice(0, -1)}`
   await run(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'server/smoke-v3.ts'], {
-    BISMARCK_SMOKE_URL: `http://127.0.0.1:${port}`,
+    BISMARCK_SMOKE_URL: baseUrl,
   })
 }
 
@@ -77,7 +79,8 @@ async function waitForHealth(
   const deadline = Date.now() + 45000
   while (Date.now() < deadline) {
     try {
-      const response = await fetch(`http://127.0.0.1:${port}/api/health`)
+      const base = BASE_PATH === '/' ? '' : BASE_PATH.slice(0, -1)
+      const response = await fetch(`http://127.0.0.1:${port}${base}/api/health`)
       const health = await response.json() as Health
       if (predicate(health)) return health
     } catch {
@@ -108,6 +111,11 @@ interface Health {
 
 function assert(value: unknown, message: string): asserts value {
   if (!value) throw new Error(message)
+}
+
+function normalizeBasePath(value: string) {
+  if (!value || value === '/') return '/'
+  return `/${value.replace(/^\/+|\/+$/g, '')}/`
 }
 
 main().catch(error => {

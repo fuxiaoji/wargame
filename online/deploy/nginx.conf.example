@@ -6,9 +6,9 @@ map $http_upgrade $connection_upgrade {
 server {
     listen 80;
     listen [::]:80;
-    server_name game.example.com;
+    server_name fuwenji.asia www.fuwenji.asia;
 
-    location / {
+    location /bismarck/ {
         proxy_pass http://127.0.0.1:4174;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
@@ -18,5 +18,9 @@ server {
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection $connection_upgrade;
         proxy_read_timeout 120s;
+    }
+
+    location = /bismarck {
+        return 301 /bismarck/;
     }
 }

@@ -19,6 +19,7 @@ interface Session {
 }
 
 const SESSION_KEY = 'bismarck-online-session'
+const BASE_PATH = import.meta.env.BASE_URL || '/'
 
 export default function App() {
   const wsRef = useRef<WebSocket | null>(null)
@@ -33,7 +34,7 @@ export default function App() {
     if (wsRef.current?.readyState === WebSocket.OPEN || wsRef.current?.readyState === WebSocket.CONNECTING) return wsRef.current
     setConnection('connecting')
     const proto = location.protocol === 'https:' ? 'wss' : 'ws'
-    const ws = new WebSocket(`${proto}://${location.host}/ws`)
+    const ws = new WebSocket(`${proto}://${location.host}${BASE_PATH}ws`)
     wsRef.current = ws
 
     ws.onopen = () => {
@@ -196,7 +197,7 @@ function GameRoom({
   }
 
   const copyInvite = async () => {
-    await navigator.clipboard?.writeText(`${location.origin} 房间码 ${session.roomCode}`)
+    await navigator.clipboard?.writeText(`${location.origin}${BASE_PATH} 房间码 ${session.roomCode}`)
   }
 
   return (

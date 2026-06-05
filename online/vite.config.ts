@@ -1,7 +1,10 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
+const base = normalizeBasePath(process.env.BISMARCK_BASE_PATH || process.env.BASE_PATH || '/')
+
 export default defineConfig({
+  base,
   plugins: [react()],
   server: {
     host: '0.0.0.0',
@@ -16,3 +19,8 @@ export default defineConfig({
     },
   },
 })
+
+function normalizeBasePath(value: string) {
+  if (!value || value === '/') return '/'
+  return `/${value.replace(/^\/+|\/+$/g, '')}/`
+}

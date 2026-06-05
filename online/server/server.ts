@@ -14,6 +14,8 @@ const PORT = parseInt(process.env.PORT || process.env.BISMARCK_ONLINE_PORT || '4
 const DATA_DIR = process.env.BISMARCK_ROOM_DIR || path.join(ROOT, 'server-data', 'rooms')
 const DIST_DIR = process.env.BISMARCK_DIST_DIR || path.join(ROOT, 'dist')
 const ALLOWED_ORIGINS = (process.env.BISMARCK_ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean)
+const BASE_PATH = normalizeBasePath(process.env.BISMARCK_BASE_PATH || process.env.BASE_PATH || '/')
+const WS_PATH = `${BASE_PATH === '/' ? '' : BASE_PATH.slice(0, -1)}/ws`
 
 const bot = new BotController()
 await bot.start()
@@ -22,21 +24,26 @@ const clients = new Map<WebSocket, { roomCode: string; side: ShipSide; token: st
 
 const server = createServer((req, res) => {
   setCors(req, res)
+  const routedUrl = routeUrl(req.url || '/')
   if (req.method === 'OPTIONS') {
     res.writeHead(204)
     res.end()
     return
   }
-  if (req.url === '/api/health') {
+  if (routedUrl === null) {
+    sendNotFound(res)
+    return
+  }
+  if (routedUrl === '/api/health') {
     sendJson(res, 200, { ok: true, service: 'bismarck-online', time: Date.now(), ai: publicBotStatus() })
     return
   }
-  serveStatic(req, res)
+  serveStatic(routedUrl, res)
 })
 
 const wss = new WebSocketServer({
   server,
-  path: '/ws',
+  path: WS_PATH,
   maxPayload: 64 * 1024,
   verifyClient: ({ origin }, done) => {
     if (isAllowedOrigin(origin)) done(true)
@@ -142,8 +149,17 @@ function publicBotStatus() {
   }
 }
 
-function serveStatic(req: IncomingMessage, res: ServerResponse) {
-  const url = new URL(req.url || '/', 'http://localhost')
+function routeUrl(rawUrl: string) {
+  const url = new URL(rawUrl, 'http://localhost')
+  if (BASE_PATH === '/') return `${url.pathname}${url.search}`
+  const baseNoSlash = BASE_PATH.slice(0, -1)
+  if (url.pathname === baseNoSlash) return '/'
+  if (!url.pathname.startsWith(BASE_PATH)) return null
+  return `${url.pathname.slice(baseNoSlash.length) || '/'}${url.search}`
+}
+
+function serveStatic(routedUrl: string, res: ServerResponse) {
+  const url = new URL(routedUrl, 'http://localhost')
   const rel = decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname)
   const root = path.resolve(DIST_DIR)
   const candidate = path.resolve(root, `.${rel}`)
@@ -167,6 +183,16 @@ function serveStatic(req: IncomingMessage, res: ServerResponse) {
   fs.createReadStream(filePath).pipe(res)
 }
 
+function sendNotFound(res: ServerResponse) {
+  res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' })
+  res.end('not found')
+}
+
+function normalizeBasePath(value: string) {
+  if (!value || value === '/') return '/'
+  return `/${value.replace(/^\/+|\/+$/g, '')}/`
+}
+
 function contentType(filePath: string) {
   const ext = path.extname(filePath)
   if (ext === '.html') return 'text/html; charset=utf-8'
@@ -180,6 +206,8 @@ function contentType(filePath: string) {
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`Bismarck Online listening on http://0.0.0.0:${PORT}`)
+  console.log(`Base path: ${BASE_PATH}`)
+  console.log(`WebSocket path: ${WS_PATH}`)
   console.log(`Room data: ${DATA_DIR}`)
 })
 
